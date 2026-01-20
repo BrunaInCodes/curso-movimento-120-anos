@@ -30,6 +30,36 @@
         <label>CPF / CNPJ</label>
         <input id="cpfCnpj" required>
       </div>
+      
+      <div class="input-group">
+        <label>CEP</label>
+        <input id="postalCode" required>
+      </div>
+
+      <div class="input-group">
+        <label>Número</label>
+        <input id="addressNumber" required>
+      </div>
+
+      <div class="input-group">
+        <label>Número do endereço</label>
+        <input id="addressNumber" required>
+      </div>
+
+      <div class="input-group">
+        <label>Complemento</label>
+        <input id="addressComplement">
+      </div>
+
+      <div class="input-group">
+        <label>Telefone</label>
+        <input id="phone" placeholder="1130000000" required>
+      </div>
+
+      <div class="input-group">
+        <label>Celular</label>
+        <input id="mobilePhone" placeholder="11999998888" required>
+      </div>
 
       <div class="input-group">
         <label>Forma de pagamento</label>
@@ -43,6 +73,21 @@
 
       <!-- CARTÃO -->
       <div id="creditCardSection" style="display:none">
+      
+        <div class="input-group">
+          <label>Parcelamento</label>
+          <select id="installments">
+            <option value="1">1x sem juros</option>
+            <option value="2">2x</option>
+            <option value="3">3x</option>
+            <option value="4">4x</option>
+            <option value="5">5x</option>
+            <option value="6">6x</option>
+            <option value="10">10x</option>
+            <option value="12">12x</option>
+          </select>
+        </div>
+
 
         <h3 class="section-title">Dados do cartão</h3>
 
@@ -79,7 +124,7 @@
   </div>
 </div>
 
-<script src="script.js"></script>
+<script src="script.js" defer></script>
 </body>
 </html>
 

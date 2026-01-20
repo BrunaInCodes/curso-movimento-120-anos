@@ -4,7 +4,22 @@ const fs = require('fs');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const { sendEmail } = require('./sendEmail');
+require('dotenv').config();
 const fetch = require('node-fetch');
+
+const ASAAS_ENV = process.env.ASAAS_ENV || 'sandbox';
+
+const ASAAS_TOKEN =
+  ASAAS_ENV === 'sandbox'
+    ? process.env.ASAAS_SANDBOX_KEY
+    : process.env.ASAAS_PRODUCTION_KEY;
+
+const ASAAS_BASE_URL =
+  ASAAS_ENV === 'sandbox'
+    ? 'https://api-sandbox.asaas.com/v3'
+    : 'https://api.asaas.com/v3';
+
+const ASAAS_CUSTOMER_ID = 'cus_000006333007'; // ⚠️ TROCAR PELO SEU ID
 
 const app = express();
 
@@ -17,10 +32,6 @@ const allowedOrigins = [
     'https://movimento120anos.ibr.com.br'
 ];
 
-const ASAAS_BASE_URL =
-    process.env.ASAAS_ENV === 'production'
-        ? 'https://api.asaas.com/v3'
-        : 'https://api-sandbox.asaas.com/v3';
 app.use(cors({
     origin: function(origin, callback) {
         if (!origin || allowedOrigins.includes(origin)) {
@@ -109,133 +120,76 @@ app.get('/', (req, res) => {
     });
 });
 
-// add funções pagamento
-async function tokenizeCreditCard(card) {
-    const response = await fetch(
-        `${ASAAS_BASE_URL}/creditCard/tokenize`,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'access_token': process.env.ASAAS_API_KEY
-            },
-            body: JSON.stringify({
-                creditCard: {
-                    holderName: card.holderName,
-                    number: card.number,
-                    expiryMonth: card.expiryMonth,
-                    expiryYear: card.expiryYear,
-                    ccv: card.ccv
-                }
-            })
-        }
-    );
-
-    if (!response.ok) {
-        const error = await response.text();
-        console.error('[ASAAS][TOKENIZE] HTTP ERROR:', response.status, error);
-        throw new Error('Erro na tokenização do cartão');
-    }
-
-    const data = await response.json();
-    console.log('[ASAAS] Tokenização retorno:', data);
-    return data; 
-
-}
-
-async function createCreditCardPayment({ customerId, token, value, description }) {
-    const response = await fetch(
-        `${ASAAS_BASE_URL}/payments`,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'access_token': process.env.ASAAS_API_KEY
-            },
-            body: JSON.stringify({
-                customer: customerId,
-                billingType: 'CREDIT_CARD',
-                value,
-                creditCardToken: token,
-                description
-            })
-        }
-    );
-
-    if (!response.ok) {
-        const error = await response.text();
-        console.error('[ASAAS][PAYMENT] HTTP ERROR:', response.status, error);
-        throw new Error('Erro ao criar pagamento');
-    }
-
-    const data = await response.json();
-    console.log('[ASAAS][PAYMENT] OK:', data);
-    return data;
-}
-
-
-// rota de pagamento
+//  rota de pagamentos cartão de credito:
 app.post('/payments/credit-card', async (req, res) => {
-    try {
-        if (!req.session.userId) {
-            return res.status(401).json({ success: false, message: 'Não autenticado' });
-        }
+  try {
+    const { value, installments = 1 } = req.body;
 
-        const {
-            holderName,
-            number,
-            expiryMonth,
-            expiryYear,
-            ccv
-        } = req.body;
+    console.log('[PAYMENT] Recebendo pagamento:', { value, installments });
 
-        if (!holderName || !number || !expiryMonth || !expiryYear || !ccv) {
-            return res.status(400).json({
-                success: false,
-                message: 'Dados do cartão incompletos'
-            });
-        }
-
-        // Tokenizar cartão
-        const tokenized = await tokenizeCreditCard({
-            holderName,
-            number,
-            expiryMonth,
-            expiryYear,
-            ccv
-        });
-
-        if (!tokenized.creditCardToken) {
-            return res.status(400).json({
-                success: false,
-                message: 'Falha ao tokenizar cartão',
-                details: tokenized
-            });
-        }
-
-        //  Ideal: salvar customerId da Asaas no usuário
-        // provisório
-
-        // Criar pagamento
-        const payment = await createCreditCardPayment({
-            customerId: ASAAS_CUSTOMER_ID,
-            token: tokenized.creditCardToken,
-            value: 52.40,
-            description: 'Plano Premium Mensal'
-        });
-
-        return res.json({
-            success: true,
-            payment
-        });
-
-    } catch (error) {
-        console.error('[PAGAMENTO] Erro:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Erro ao processar pagamento'
-        });
+    if (!value || value <= 0) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Valor inválido' 
+      });
     }
+
+    // Criar pagamento direto na Asaas
+    const paymentResponse = await fetch(`${ASAAS_BASE_URL}/payments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'access_token': ASAAS_TOKEN
+      },
+      body: JSON.stringify({
+        customer: ASAAS_CUSTOMER_ID,
+        billingType: 'CREDIT_CARD',
+        value: Number(value),
+        dueDate: new Date().toISOString().split('T')[0],
+        installmentCount: Number(installments),
+        description: 'Pagamento Movimento 120 Anos',
+
+        creditCard: {
+          holderName: card.holderName,
+          number: card.number,
+          expiryMonth: card.expiryMonth,
+          expiryYear: card.expiryYear,
+          ccv: card.ccv
+        },
+
+        creditCardHolderInfo: {
+          name: card.holderName,
+          email: card.email,
+          cpfCnpj: card.cpfCnpj,
+          postalCode: card.postalCode,
+          addressNumber: card.addressNumber,
+          phone: card.phone
+        }
+      })
+    });
+
+    const paymentData = await paymentResponse.json();
+
+    if (!paymentResponse.ok) {
+      console.error('[PAYMENT] Erro Asaas:', paymentData);
+      throw new Error(paymentData.errors?.[0]?.description || 'Erro ao criar pagamento');
+    }
+
+    console.log('[PAYMENT] Pagamento criado:', paymentData.id);
+
+    res.json({ 
+      success: true, 
+      payment: paymentData,
+      message: 'Pagamento criado com sucesso'
+    });
+
+  } catch (err) {
+    console.error('[PAYMENT] Erro:', err);
+    res.status(500).json({ 
+      success: false, 
+      message: err.message || 'Erro ao processar pagamento'
+    });
+  }
 });
 
 // register
@@ -290,7 +244,7 @@ app.post('/login', (req, res) => {
             return res.json({ success: false, message: 'Credenciais inválidas' });
         }
 
-        // 🔒 Verificar se usuário está inativo
+        // Verificar se usuário está inativo
         if (user.status === 'inativo') {
             console.log(`[LOGIN] Usuário inativo: ${email}`);
             return res.json({ success: false, message: 'Usuário inativo. Contate o administrador.' });
