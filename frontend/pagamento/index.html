@@ -8,123 +8,71 @@
 </head>
 <body>
 
-<div class="container">
-  <div class="payment-card">
+  <div class="container">
+    <div class="payment-card">
 
-    <h1 class="title">Finalizar Pagamento</h1>
-    <p class="subtitle">Escolha a forma de pagamento</p>
+      <h1 class="title">Finalizar pagamento</h1>
+      <p class="subtitle">Complete seus dados para continuar</p>
 
-    <form id="paymentForm">
-
-      <div class="input-group">
-        <label>Nome completo</label>
-        <input id="name" required>
+      <div class="order-summary">
+        <div class="summary-row">
+          <span>Plano</span>
+          <span>Premium</span>
+        </div>
+        <div class="summary-row">
+          <span>Periodicidade</span>
+          <span>Mensal</span>
+        </div>
+        <div class="summary-row total">
+          <span>Total</span>
+          <span>R$ 99,90</span>
+        </div>
       </div>
 
-      <div class="input-group">
-        <label>Email</label>
-        <input id="email" type="email" required>
-      </div>
+      <form id="paymentForm">
 
-      <div class="input-group">
-        <label>CPF / CNPJ</label>
-        <input id="cpfCnpj" required>
-      </div>
-      
-      <div class="input-group">
-        <label>CEP</label>
-        <input id="postalCode" required>
-      </div>
+        <div class="section-title">Dados do comprador</div>
 
-      <div class="input-group">
-        <label>Número</label>
-        <input id="addressNumber" required>
-      </div>
-
-      <div class="input-group">
-        <label>Número do endereço</label>
-        <input id="addressNumber" required>
-      </div>
-
-      <div class="input-group">
-        <label>Complemento</label>
-        <input id="addressComplement">
-      </div>
-
-      <div class="input-group">
-        <label>Telefone</label>
-        <input id="phone" placeholder="1130000000" required>
-      </div>
-
-      <div class="input-group">
-        <label>Celular</label>
-        <input id="mobilePhone" placeholder="11999998888" required>
-      </div>
-
-      <div class="input-group">
-        <label>Forma de pagamento</label>
-        <select id="paymentMethod" required>
-          <option value="">Selecione</option>
-          <option value="PIX">PIX</option>
-          <option value="BOLETO">Boleto</option>
-          <option value="CREDIT_CARD">Cartão de Crédito</option>
-        </select>
-      </div>
-
-      <!-- CARTÃO -->
-      <div id="creditCardSection" style="display:none">
-      
         <div class="input-group">
-          <label>Parcelamento</label>
+          <label for="name">Nome completo</label>
+          <input id="name" type="text" placeholder="Seu nome completo" required />
+        </div>
+
+        <div class="input-group">
+          <label for="email">Email</label>
+          <input id="email" type="email" placeholder="seu@email.com" required />
+        </div>
+
+        <div class="input-group">
+          <label for="cpfCnpj">CPF</label>
+          <input id="cpfCnpj" type="text" placeholder="000.000.000-00" required />
+        </div>
+
+        <div class="input-group">
+          <label for="installments">Parcelamento</label>
           <select id="installments">
-            <option value="1">1x sem juros</option>
+            <option value="1">À vista</option>
             <option value="2">2x</option>
             <option value="3">3x</option>
-            <option value="4">4x</option>
-            <option value="5">5x</option>
             <option value="6">6x</option>
-            <option value="10">10x</option>
             <option value="12">12x</option>
           </select>
         </div>
 
+        <button type="submit" class="btn-primary">
+          Ir para pagamento
+        </button>
 
-        <h3 class="section-title">Dados do cartão</h3>
+      </form>
 
-        <div class="input-group">
-          <label>Nome no cartão</label>
-          <input id="ccHolderName">
-        </div>
-
-        <div class="input-group">
-          <label>Número do cartão</label>
-          <input id="ccNumber" placeholder="0000 0000 0000 0000">
-        </div>
-
-        <div class="input-row">
-          <div class="input-group">
-            <label>Mês</label>
-            <input id="ccExpMonth" placeholder="MM">
-          </div>
-          <div class="input-group">
-            <label>Ano</label>
-            <input id="ccExpYear" placeholder="AAAA">
-          </div>
-          <div class="input-group">
-            <label>CVV</label>
-            <input id="ccCvv" placeholder="123">
-          </div>
-        </div>
-
+      <div class="secure-text">
+        Pagamento processado com segurança pela Asaas
       </div>
 
-      <button class="btn-primary">PAGAR AGORA</button>
-    </form>
-
+    </div>
   </div>
-</div>
 
-<script src="script.js" defer></script>
+  <script src="script.js" defer></script>
 </body>
 </html>
 

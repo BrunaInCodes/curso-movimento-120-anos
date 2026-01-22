@@ -5,7 +5,6 @@ const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const { sendEmail } = require('./sendEmail');
 require('dotenv').config();
-const fetch = require('node-fetch');
 
 const ASAAS_ENV = process.env.ASAAS_ENV || 'sandbox';
 
@@ -19,7 +18,8 @@ const ASAAS_BASE_URL =
     ? 'https://api-sandbox.asaas.com/v3'
     : 'https://api.asaas.com/v3';
 
-const ASAAS_CUSTOMER_ID = 'cus_000006333007'; // ⚠️ TROCAR PELO SEU ID
+console.log('ENV:', process.env.ASAAS_ENV);
+console.log('KEY EXISTS:', !!process.env.ASAAS_SANDBOX_KEY);
 
 const app = express();
 
@@ -106,6 +106,165 @@ const requireAdmin = (req, res, next) => {
     );
 };
 
+async function getOrCreateAsaasCustomer({ name, email, cpfCnpj }) {
+  // 1. tenta buscar customer pelo email
+  const searchRes = await fetch(
+    `${ASAAS_BASE_URL}/customers?email=${encodeURIComponent(email)}`,
+    {
+      headers: {
+        access_token: ASAAS_TOKEN
+      }
+    }
+  );
+
+  const searchData = await searchRes.json();
+
+  if (searchData?.data?.length) {
+    return searchData.data[0].id;
+  }
+
+  // 2. cria se não existir
+  const createRes = await fetch(`${ASAAS_BASE_URL}/customers`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      access_token: ASAAS_TOKEN
+    },
+    body: JSON.stringify({
+      name,
+      email,
+      cpfCnpj
+    })
+  });
+
+  const customer = await createRes.json();
+
+  if (!createRes.ok) {
+    console.error('ERRO CUSTOMER >>>', customer);
+    throw new Error(customer.errors?.[0]?.description || 'Erro ao criar customer');
+  }
+
+  return customer.id;
+}
+
+async function createAsaasCheckout({ customerId, value, installmentCount }) {
+  const res = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      access_token: ASAAS_TOKEN
+    },
+    body: JSON.stringify({
+      customer: customerId,
+      billingType: 'CREDIT_CARD',
+      chargeType: 'INSTALLMENT',
+      value,
+      installmentCount,
+      description: 'Pagamento Curso Movimento 120 Anos',
+      dueDate: new Date().toISOString().split('T')[0]
+    })
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    console.error('ERRO ASAAS >>>', data);
+    throw new Error(data.errors?.[0]?.description || 'Erro ao gerar checkout');
+  }
+
+  return data;
+}
+
+async function createAsaasCheckout({ name, email, cpfCnpj, value, installments }) {
+  const res = await fetch(`${ASAAS_BASE_URL}/payments`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'access_token': ASAAS_TOKEN
+    },
+    body: JSON.stringify({
+      billingType: 'CREDIT_CARD',
+      value,
+      installmentCount: installments,
+      description: 'Compra do curso',
+      customer: null, // será criado automaticamente
+      dueDate: new Date().toISOString().split('T')[0]
+    })
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    console.error('ERRO ASAAS >>>', data);
+    throw new Error(data.errors?.[0]?.description || 'Erro ao criar checkout');
+  }
+
+  return data;
+}
+
+app.post('/checkout', async (req, res) => {
+  try {
+    const { name, email, cpfCnpj, value, installments } = req.body;
+
+    if (!name || !email || !cpfCnpj || !value) {
+      return res.status(400).json({ message: 'Dados obrigatórios faltando' });
+    }
+
+    // 1️⃣ cria customer
+    const customerRes = await fetch(`${ASAAS_BASE_URL}/customers`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        access_token: ASAAS_TOKEN
+      },
+      body: JSON.stringify({
+        name,
+        email,
+        cpfCnpj
+      })
+    });
+
+    const customer = await customerRes.json();
+
+    if (!customerRes.ok) {
+      console.error('ERRO CUSTOMER >>>', customer);
+      return res.status(500).json({ message: customer.errors?.[0]?.description });
+    }
+
+    // 2️⃣ cria checkout
+    const checkoutRes = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        access_token: ASAAS_TOKEN
+      },
+      body: JSON.stringify({
+        customer: customer.id,
+        billingType: ['CREDIT_CARD'],
+        value,
+        installmentCount: installments || 1,
+        description: 'Pagamento Curso Movimento 120 Anos'
+      })
+    });
+
+    const checkout = await checkoutRes.json();
+
+    if (!checkoutRes.ok) {
+      console.error('CHECKOUT ERROR >>>', checkout);
+      return res.status(500).json({ message: checkout.errors?.[0]?.description });
+    }
+
+    res.json({
+      checkoutUrl: checkout.url
+    });
+
+  } catch (err) {
+    console.error('ERRO GERAL >>>', err);
+    res.status(500).json({ message: 'Erro interno' });
+  }
+});
+
+
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -118,78 +277,6 @@ app.get('/', (req, res) => {
         status: 'ok',
         message: 'Backend rodando corretamente'
     });
-});
-
-//  rota de pagamentos cartão de credito:
-app.post('/payments/credit-card', async (req, res) => {
-  try {
-    const { value, installments = 1 } = req.body;
-
-    console.log('[PAYMENT] Recebendo pagamento:', { value, installments });
-
-    if (!value || value <= 0) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Valor inválido' 
-      });
-    }
-
-    // Criar pagamento direto na Asaas
-    const paymentResponse = await fetch(`${ASAAS_BASE_URL}/payments`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'access_token': ASAAS_TOKEN
-      },
-      body: JSON.stringify({
-        customer: ASAAS_CUSTOMER_ID,
-        billingType: 'CREDIT_CARD',
-        value: Number(value),
-        dueDate: new Date().toISOString().split('T')[0],
-        installmentCount: Number(installments),
-        description: 'Pagamento Movimento 120 Anos',
-
-        creditCard: {
-          holderName: card.holderName,
-          number: card.number,
-          expiryMonth: card.expiryMonth,
-          expiryYear: card.expiryYear,
-          ccv: card.ccv
-        },
-
-        creditCardHolderInfo: {
-          name: card.holderName,
-          email: card.email,
-          cpfCnpj: card.cpfCnpj,
-          postalCode: card.postalCode,
-          addressNumber: card.addressNumber,
-          phone: card.phone
-        }
-      })
-    });
-
-    const paymentData = await paymentResponse.json();
-
-    if (!paymentResponse.ok) {
-      console.error('[PAYMENT] Erro Asaas:', paymentData);
-      throw new Error(paymentData.errors?.[0]?.description || 'Erro ao criar pagamento');
-    }
-
-    console.log('[PAYMENT] Pagamento criado:', paymentData.id);
-
-    res.json({ 
-      success: true, 
-      payment: paymentData,
-      message: 'Pagamento criado com sucesso'
-    });
-
-  } catch (err) {
-    console.error('[PAYMENT] Erro:', err);
-    res.status(500).json({ 
-      success: false, 
-      message: err.message || 'Erro ao processar pagamento'
-    });
-  }
 });
 
 // register
