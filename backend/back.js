@@ -155,14 +155,24 @@ async function createAsaasCheckout({ customerId, value, installmentCount }) {
       access_token: ASAAS_TOKEN
     },
     body: JSON.stringify({
+
       customer: customerId,
-      billingType: 'CREDIT_CARD',
-      chargeType: 'INSTALLMENT',
-      value,
-      installmentCount,
-      description: 'Pagamento Curso Movimento 120 Anos',
-      dueDate: new Date().toISOString().split('T')[0]
-    })
+      billingTypes: ['CREDIT_CARD'],
+      chargeTypes: ['INSTALLMENT'],
+      installmentCount: Number(installments),
+      description: 'Pagamento do curso',
+      successUrl: 'http://localhost:5500/sucesso.html',
+      cancelUrl: 'http://localhost:5500/cancelado.html',
+      items: [
+        {
+          name: 'Curso Movimento 120 anos',
+          description: 'Acesso completo',
+          quantity: 1,
+          value: Number(value)
+          }
+        ]
+
+     })
   });
 
   const data = await res.json();
@@ -175,28 +185,39 @@ async function createAsaasCheckout({ customerId, value, installmentCount }) {
   return data;
 }
 
-async function createAsaasCheckout({ name, email, cpfCnpj, value, installments }) {
-  const res = await fetch(`${ASAAS_BASE_URL}/payments`, {
+async function createAsaasCheckout({ customerId, value, installments }) {
+  const response = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'access_token': ASAAS_TOKEN
+      access_token: ASAAS_TOKEN
     },
     body: JSON.stringify({
-      billingType: 'CREDIT_CARD',
-      value,
-      installmentCount: installments,
-      description: 'Compra do curso',
-      customer: null, // será criado automaticamente
-      dueDate: new Date().toISOString().split('T')[0]
+      customer: customerId,
+      billingTypes: ['CREDIT_CARD'],
+      chargeTypes: ['INSTALLMENT'],
+      installmentCount: Number(installments),
+      description: 'Pagamento do curso',
+      successUrl: 'http://localhost:5500/sucesso.html',
+      cancelUrl: 'http://localhost:5500/cancelado.html',
+      items: [
+        {
+          name: 'Curso Movimento 120 anos',
+          description: 'Acesso completo',
+          quantity: 1,
+          value: Number(value)
+        }
+      ]
     })
   });
 
-  const data = await res.json();
+  const raw = await response.text();
+  console.log('RAW ASAAS >>>', raw);
 
-  if (!res.ok) {
-    console.error('ERRO ASAAS >>>', data);
-    throw new Error(data.errors?.[0]?.description || 'Erro ao criar checkout');
+  const data = JSON.parse(raw);
+
+  if (!response.ok) {
+    throw new Error(data.errors?.[0]?.description || data.message);
   }
 
   return data;
@@ -206,61 +227,55 @@ app.post('/checkout', async (req, res) => {
   try {
     const { name, email, cpfCnpj, value, installments } = req.body;
 
-    if (!name || !email || !cpfCnpj || !value) {
-      return res.status(400).json({ message: 'Dados obrigatórios faltando' });
-    }
+    const customerId = await getOrCreateAsaasCustomer({
+      name,
+      email,
+      cpfCnpj
+    });
 
-    // 1️⃣ cria customer
-    const customerRes = await fetch(`${ASAAS_BASE_URL}/customers`, {
+    const payload = {
+      customer: customerId,
+      billingTypes: ['CREDIT_CARD'],
+      chargeTypes: ['INSTALLMENT'],
+      installmentCount: Number(installments),
+      description: 'Pagamento do curso',
+      successUrl: 'http://localhost:5500/sucesso.html',
+      cancelUrl: 'http://localhost:5500/cancelado.html',
+      items: [
+        {
+          name: 'Curso Movimento 120 anos',
+          description: 'Acesso completo',
+          quantity: 1,
+          value: Number(value)
+        }
+      ]
+    };
+
+    console.log('CHECKOUT PAYLOAD >>>', payload);
+
+    const response = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         access_token: ASAAS_TOKEN
       },
-      body: JSON.stringify({
-        name,
-        email,
-        cpfCnpj
-      })
+      body: JSON.stringify(payload)
     });
 
-    const customer = await customerRes.json();
+    const raw = await response.text();
+    console.log('RAW ASAAS >>>', raw);
 
-    if (!customerRes.ok) {
-      console.error('ERRO CUSTOMER >>>', customer);
-      return res.status(500).json({ message: customer.errors?.[0]?.description });
+    const data = JSON.parse(raw);
+
+    if (!response.ok) {
+      throw new Error(data.message || data.errors?.[0]?.description);
     }
 
-    // 2️⃣ cria checkout
-    const checkoutRes = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        access_token: ASAAS_TOKEN
-      },
-      body: JSON.stringify({
-        customer: customer.id,
-        billingType: ['CREDIT_CARD'],
-        value,
-        installmentCount: installments || 1,
-        description: 'Pagamento Curso Movimento 120 Anos'
-      })
-    });
-
-    const checkout = await checkoutRes.json();
-
-    if (!checkoutRes.ok) {
-      console.error('CHECKOUT ERROR >>>', checkout);
-      return res.status(500).json({ message: checkout.errors?.[0]?.description });
-    }
-
-    res.json({
-      checkoutUrl: checkout.url
-    });
+    res.json({ url: data.url });
 
   } catch (err) {
-    console.error('ERRO GERAL >>>', err);
-    res.status(500).json({ message: 'Erro interno' });
+    console.error('CHECKOUT ERROR:', err.message);
+    res.status(400).json({ message: err.message });
   }
 });
 
