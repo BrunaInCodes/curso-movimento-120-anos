@@ -147,135 +147,147 @@ async function getOrCreateAsaasCustomer({ name, email, cpfCnpj }) {
   return customer.id;
 }
 
-async function createAsaasCheckout({ customerId, value, installmentCount }) {
-  const res = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      access_token: ASAAS_TOKEN
-    },
-    body: JSON.stringify({
-
-      customer: customerId,
-      billingTypes: ['CREDIT_CARD'],
-      chargeTypes: ['INSTALLMENT'],
-      installmentCount: Number(installments),
-      description: 'Pagamento do curso',
-      successUrl: 'http://localhost:5500/sucesso.html',
-      cancelUrl: 'http://localhost:5500/cancelado.html',
-      items: [
-        {
-          name: 'Curso Movimento 120 anos',
-          description: 'Acesso completo',
-          quantity: 1,
-          value: Number(value)
-          }
-        ]
-
-     })
-  });
-
-  const data = await res.json();
-
-  if (!res.ok) {
-    console.error('ERRO ASAAS >>>', data);
-    throw new Error(data.errors?.[0]?.description || 'Erro ao gerar checkout');
-  }
-
-  return data;
-}
-
-async function createAsaasCheckout({ customerId, value, installments }) {
-  const response = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      access_token: ASAAS_TOKEN
-    },
-    body: JSON.stringify({
-      customer: customerId,
-      billingTypes: ['CREDIT_CARD'],
-      chargeTypes: ['INSTALLMENT'],
-      installmentCount: Number(installments),
-      description: 'Pagamento do curso',
-      successUrl: 'http://localhost:5500/sucesso.html',
-      cancelUrl: 'http://localhost:5500/cancelado.html',
-      items: [
-        {
-          name: 'Curso Movimento 120 anos',
-          description: 'Acesso completo',
-          quantity: 1,
-          value: Number(value)
-        }
-      ]
-    })
-  });
-
-  const raw = await response.text();
-  console.log('RAW ASAAS >>>', raw);
-
-  const data = JSON.parse(raw);
-
-  if (!response.ok) {
-    throw new Error(data.errors?.[0]?.description || data.message);
-  }
-
-  return data;
-}
-
 app.post('/checkout', async (req, res) => {
-  try {
-    const { name, email, cpfCnpj, value, installments } = req.body;
+  console.log('==============================');
+  console.log('[CHECKOUT] Nova requisição');
+  console.log('[CHECKOUT] Body recebido:', req.body);
 
-    const customerId = await getOrCreateAsaasCustomer({
+  try {
+    const {
       name,
       email,
-      cpfCnpj
-    });
+      cpfCnpj,
+      phone,
+      postalCode,
+      address,
+      addressNumber,
+      province,
+      city,
+      installments,
+      value
+    } = req.body;
 
-    const payload = {
-      customer: customerId,
+    // ===== Validações mínimas =====
+    const missingFields = [];
+
+    if (!name) missingFields.push('name');
+    if (!email) missingFields.push('email');
+    if (!cpfCnpj) missingFields.push('cpfCnpj');
+    if (!phone) missingFields.push('phone');
+    if (!postalCode) missingFields.push('postalCode');
+    if (!address) missingFields.push('address');
+    if (!addressNumber) missingFields.push('addressNumber');
+    if (!province) missingFields.push('province');
+    if (!city) missingFields.push('city');
+    if (!value) missingFields.push('value');
+
+    if (missingFields.length > 0) {
+      console.error('[CHECKOUT] Campos obrigatórios faltando:', missingFields);
+      return res.status(400).json({
+        message: `Campos obrigatórios faltando: ${missingFields.join(', ')}`
+      });
+    }
+
+    // ===== Normalização =====
+    const normalizedData = {
+      name: name.trim(),
+      email: email.trim(),
+      cpfCnpj: cpfCnpj.replace(/\D/g, ''),
+      phone: phone.replace(/\D/g, ''),
+      postalCode: postalCode.replace(/\D/g, ''),
+      address: address.trim(),
+      addressNumber: addressNumber.trim(),
+      province: province.trim(),
+      city: Number(city),
+      installments: Number(installments) || 1,
+      value: Number(value)
+    };
+
+    console.log('[CHECKOUT] Dados normalizados:', normalizedData);
+
+    // ===== Payload para Asaas =====
+    const asaasPayload = {
       billingTypes: ['CREDIT_CARD'],
-      chargeTypes: ['INSTALLMENT'],
-      installmentCount: Number(installments),
-      description: 'Pagamento do curso',
-      successUrl: 'http://localhost:5500/sucesso.html',
-      cancelUrl: 'http://localhost:5500/cancelado.html',
+      chargeTypes:
+        normalizedData.installments > 1
+          ? ['INSTALLMENT', 'DETACHED']
+          : ['DETACHED'],
+      installmentCount: normalizedData.installments,
+      minutesToExpire: 60,
+
+      callback: {
+        successUrl: 'https://google.com',
+        cancelUrl:  'https://google.com',
+        expiredUrl: 'https://google.com'
+      },
+
       items: [
         {
           name: 'Curso Movimento 120 anos',
-          description: 'Acesso completo',
+          description: 'Acesso completo ao curso',
           quantity: 1,
-          value: Number(value)
+          value: normalizedData.value
         }
-      ]
+      ],
+
+      customerData: {
+        name: normalizedData.name,
+        cpfCnpj: normalizedData.cpfCnpj,
+        email: normalizedData.email,
+        phone: normalizedData.phone,
+        address: normalizedData.address,
+        addressNumber: normalizedData.addressNumber,
+        province: normalizedData.province,
+        postalCode: normalizedData.postalCode,
+        city: normalizedData.city
+      }
     };
 
-    console.log('CHECKOUT PAYLOAD >>>', payload);
+    console.log('[CHECKOUT] Payload enviado ao Asaas:');
+    console.dir(asaasPayload, { depth: null });
 
+    // ===== Chamada Asaas =====
     const response = await fetch(`${ASAAS_BASE_URL}/checkouts`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         access_token: ASAAS_TOKEN
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(asaasPayload)
     });
 
     const raw = await response.text();
-    console.log('RAW ASAAS >>>', raw);
+    console.log('[CHECKOUT] Resposta bruta Asaas:', raw);
 
-    const data = JSON.parse(raw);
-
-    if (!response.ok) {
-      throw new Error(data.message || data.errors?.[0]?.description);
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error('Resposta inválida do Asaas (não é JSON)');
     }
 
-    res.json({ url: data.url });
+    if (!response.ok) {
+      const errorMessage =
+        data?.errors?.[0]?.description ||
+        data?.message ||
+        'Erro desconhecido no Asaas';
+
+      console.error('[CHECKOUT] Erro Asaas:', errorMessage);
+      return res.status(400).json({ message: errorMessage });
+    }
+
+    console.log('[CHECKOUT] Checkout criado com sucesso');
+    console.log('[CHECKOUT] URL:', data.link);
+
+    res.json({
+      checkoutUrl: data.url
+    });
 
   } catch (err) {
-    console.error('CHECKOUT ERROR:', err.message);
-    res.status(400).json({ message: err.message });
+    console.error('[CHECKOUT] ERRO FATAL:', err);
+    res.status(500).json({
+      message: 'Erro interno ao gerar checkout'
+    });
   }
 });
 
