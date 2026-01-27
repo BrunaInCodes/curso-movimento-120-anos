@@ -147,6 +147,36 @@ async function getOrCreateAsaasCustomer({ name, email, cpfCnpj }) {
   return customer.id;
 }
 
+// WEBHOOK ASAAS
+app.post('/webhook/asaas', express.json(), (req, res) => {
+  const event = req.body.event;
+  const payment = req.body.payment;
+
+  console.log('[ASAAS WEBHOOK]', event);
+
+  if (event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED') {
+    const customerEmail = payment.customerEmail;
+
+    // marcar como pago (exemplo simples)
+    paidUsers.add(customerEmail);
+  }
+
+  res.sendStatus(200);
+});
+
+// checar acesso
+app.get('/check-access', (req, res) => {
+  const { email } = req.query;
+
+  if (!email || !paidUsers.has(email)) {
+    return res.status(403).json({ allowed: false });
+  }
+
+  res.json({ allowed: true });
+});
+
+
+// checkout
 app.post('/checkout', async (req, res) => {
   console.log('==============================');
   console.log('[CHECKOUT] Nova requisição');
@@ -216,7 +246,7 @@ app.post('/checkout', async (req, res) => {
       minutesToExpire: 60,
 
       callback: {
-        successUrl: 'https://google.com',
+        successUrl: 'https://movimento120anos.ibr.com.br/cadastro/index.html',
         cancelUrl:  'https://google.com',
         expiredUrl: 'https://google.com'
       },
@@ -280,7 +310,7 @@ app.post('/checkout', async (req, res) => {
     console.log('[CHECKOUT] URL:', data.link);
 
     res.json({
-      checkoutUrl: data.url
+      checkoutUrl: data.link
     });
 
   } catch (err) {

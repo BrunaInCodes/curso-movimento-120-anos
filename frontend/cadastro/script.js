@@ -1,3 +1,26 @@
+//validação de o usuário pagou ou nao
+document.addEventListener('DOMContentLoaded', async () => {
+  const email = localStorage.getItem('paidEmail');
+
+  if (!email) {
+    alert('Acesso não autorizado');
+    window.location.href = '/';
+    return;
+  }
+
+  const res = await fetch(
+    `http://localhost:3000/check-access?email=${encodeURIComponent(email)}`
+  );
+
+  const data = await res.json();
+
+  if (!data.allowed) {
+    alert('Pagamento não identificado');
+    window.location.href = '/';
+  }
+});
+
+
 // Toggle de visualização de senha
 const togglePassword = document.getElementById('togglePassword');
 const toggleConfirmPassword = document.getElementById('toggleConfirmPassword');
