@@ -14,7 +14,7 @@ document
       province: document.getElementById('province').value,
       city: Number(document.getElementById('city').value),
       installments: Number(document.getElementById('installments').value),
-      value: 99.90
+      value: 997.0
     };
 
     const res = await fetch('http://localhost:3000/checkout', {
@@ -30,7 +30,7 @@ document
       return;
     }
 
-    // 🔴 REDIRECIONAMENTO AQUI
+    // REDIRECIONAMENTO AQUI
     window.location.href = data.checkoutUrl;
   });
 

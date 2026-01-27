@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const email = localStorage.getItem('paidEmail');
 
   if (!email) {
-    alert('Acesso não autorizado');
+    alert('Acesso não autorizado, faça o pagamento para conseguir acessar');
     window.location.href = '/';
     return;
   }
@@ -19,7 +19,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.location.href = '/';
   }
 });
-
 
 // Toggle de visualização de senha
 const togglePassword = document.getElementById('togglePassword');
