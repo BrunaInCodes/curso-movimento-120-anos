@@ -43,10 +43,10 @@ async function performLogin(email, password) {
     btn.textContent = 'CARREGANDO...';
 
     console.log('🚀 Fazendo login para:', email);
-    console.log('📡 URL:', 'https://movimento120anos.ibr.com.br/api/login');
+    console.log('📡 URL:', 'http://localhost:3000/api/login');
 
     try {
-        const response = await fetch('https://movimento120anos.ibr.com.br/api/login', {
+        const response = await fetch('http://localhost:3000/api/login', {
             method: 'POST',
             credentials: 'include',
             headers: { 
@@ -115,8 +115,8 @@ async function performLogin(email, password) {
             localStorage.setItem('userEmail', data.email || email);
             
             if (data.isAdmin !== undefined) {
-                localStorage.setItem('isAdmin', data.isAdmin);
-            }
+    localStorage.setItem('isAdmin', data.isAdmin === 1 ? 'true' : 'false');
+}
             
             console.log('💾 Dados salvos:');
             console.log('   - isLogged: true');

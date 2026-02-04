@@ -1,5 +1,8 @@
 console.log('✅ Área de Membros carregada!');
 
+// ========== CONFIGURAÇÃO DE AMBIENTE ==========
+const API_BASE = 'http://localhost:3000'; // ← Muda só aqui quando for para produção
+
 // ========== ELEMENTOS DO DOM ==========
 const btnProfile = document.getElementById('btnProfile');
 const btnAdmin = document.getElementById('btnAdmin');
@@ -35,7 +38,7 @@ async function loadUserData() {
         // Tentar pegar do localStorage primeiro
         const storedName = localStorage.getItem('userName');
         const storedEmail = localStorage.getItem('userEmail');
-        const storedIsAdmin = localStorage.getItem('userIsAdmin');
+        const storedIsAdmin = localStorage.getItem('isAdmin');
         
         if (storedName) {
             userData.name = storedName;
@@ -48,15 +51,16 @@ async function loadUserData() {
         }
 
         if (storedIsAdmin) {
-            userData.isAdmin = storedIsAdmin === 'true';
+            userData.isAdmin = storedIsAdmin === 'true' || storedIsAdmin === '1';
             console.log('✅ IsAdmin do localStorage:', userData.isAdmin);
+            console.log('✅ Valor original de isAdmin:', storedIsAdmin);
         }
         
         // Atualizar o título do hero
         document.querySelector('.hero-title').textContent = `Bem-vindo, ${userData.name}!`;
         
         // Tentar buscar do backend também
-        const response = await fetch('https://movimento120anos.ibr.com.br/api/user-info', {
+        const response = await fetch(`${API_BASE}/api/user-info`, {
             method: 'GET',
             credentials: 'include',
             headers: {
@@ -113,7 +117,6 @@ async function loadUserData() {
     }
 }
 
-// Verificar se o usuário é admin e mostrar o botão
 // Verificar se o usuário é admin e mostrar os botões
 function checkAdminAccess() {
     console.log('🔐 Verificando acesso admin:', userData.isAdmin);
@@ -220,7 +223,7 @@ changePasswordForm.addEventListener('submit', async function(e) {
         console.log('🔐 Enviando solicitação de troca de senha...');
         console.log('📧 Email do usuário:', userData.email);
         
-        const response = await fetch('https://movimento120anos.ibr.com.br/api/change-password', {
+        const response = await fetch(`${API_BASE}/api/change-password`, {
             method: 'POST',
             credentials: 'include',
             headers: {
@@ -283,7 +286,7 @@ function logout() {
     localStorage.removeItem('isLogged');
     
     // Fazer logout no backend
-    fetch('https://movimento120anos.ibr.com.br/api/logout', {
+    fetch(`${API_BASE}/api/logout`, {
         method: 'POST',
         credentials: 'include'
     }).catch(err => console.error('Erro ao fazer logout:', err));
@@ -429,10 +432,6 @@ console.log('🎬 Script pronto! Menu de perfil configurado.');
 console.log('📊 Dados carregados:', userData);
 
 
-
-
-
-
 // ========== GERENCIAMENTO DE CURSOS (ADMIN) ==========
 
 let cursos = [];
@@ -458,7 +457,7 @@ async function carregarCursos() {
     try {
         console.log('[CURSOS] Carregando cursos do backend...');
         
-        const response = await fetch('https://movimento120anos.ibr.com.br/api/cursos', {
+        const response = await fetch(`${API_BASE}/api/cursos`, {
             credentials: 'include',
             headers: {
                 'Content-Type': 'application/json'
@@ -664,7 +663,7 @@ async function excluirCurso(id) {
     try {
         console.log('[CURSOS] Excluindo curso:', id);
         
-        const response = await fetch(`https://movimento120anos.ibr.com.br/api/cursos/${id}`, {
+        const response = await fetch(`${API_BASE}/api/cursos/${id}`, {
             method: 'DELETE',
             credentials: 'include',
             headers: {
@@ -713,8 +712,8 @@ if (cursoForm) {
         try {
             // Preparar URL e método
             const url = editandoCursoId 
-                ? `https://movimento120anos.ibr.com.br/api/cursos/${editandoCursoId}`
-                : 'https://movimento120anos.ibr.com.br/api/cursos';
+                ? `${API_BASE}/api/cursos/${editandoCursoId}`
+                : `${API_BASE}/api/cursos`;
             
             const method = editandoCursoId ? 'PUT' : 'POST';
 

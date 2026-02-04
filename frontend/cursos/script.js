@@ -38,7 +38,7 @@ function checkUserType() {
 // ========== CARREGAR DADOS ==========
 async function carregarDados() {
     try {
-        const response = await fetch('https://movimento120anos.ibr.com.br/api/modulos/' + cursoId, {
+        const response = await fetch('http://localhost:3000/api/modulos/' + cursoId, {
             credentials: 'include'
         });
 
@@ -477,7 +477,7 @@ async function deletarAula(id) {
     if (!confirm('Tem certeza que deseja deletar esta aula?')) return;
 
     try {
-        const response = await fetch(`https://movimento120anos.ibr.com.br/api/aulas/${id}`, {
+        const response = await fetch(`http://localhost:3000/api/aulas/${id}`, {
             method: 'DELETE',
             credentials: 'include'
         });
@@ -504,7 +504,7 @@ async function deletarModulo(id) {
     }
 
     try {
-        const response = await fetch(`https://movimento120anos.ibr.com.br/api/modulos/${id}`, {
+        const response = await fetch(`http://localhost:3000/api/modulos/${id}`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include'
@@ -584,8 +584,8 @@ async function salvarModulo(e) {
 
     try {
         const url = editandoModuloId
-            ? `https://movimento120anos.ibr.com.br/api/modulos/${editandoModuloId}`
-            : `https://movimento120anos.ibr.com.br/api/modulos/${cursoId}`;
+            ? `http://localhost:3000/api/modulos/${editandoModuloId}`
+            : `http://localhost:3000/api/modulos/${cursoId}`;
 
         const method = editandoModuloId ? 'PUT' : 'POST';
 
@@ -663,10 +663,10 @@ async function salvarAula(e) {
         let url, method;
         
         if (editandoAulaId) {
-            url = `https://movimento120anos.ibr.com.br/api/aulas/${editandoAulaId}`;
+            url = `http://localhost:3000/api/aulas/${editandoAulaId}`;
             method = 'PUT';
         } else {
-            url = 'https://movimento120anos.ibr.com.br/api/aulas';
+            url = 'http://localhost:3000/api/aulas';
             method = 'POST';
         }
 

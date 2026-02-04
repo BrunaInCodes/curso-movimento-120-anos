@@ -18,29 +18,29 @@ enum CursoTipo {
 }
 
 model Usuario {
-  id              Int            @id @default(autoincrement())
-  nome            String         @db.VarChar(255)
-  email           String         @unique @db.VarChar(255)
-  senha           String         @db.VarChar(255)
-
-  ultimoLogin     DateTime?      @map("ultimo_login")
-
-  last2faAt       DateTime?      @map("last_2fa_at")
-  twofaCode       String?        @map("twofa_code") @db.VarChar(20)
-  twofaExpiresAt  DateTime?      @map("twofa_expires_at")
-
-  wfaCode         String?        @map("wfa_code") @db.VarChar(20)
-
-  isAdmin         Boolean        @default(false)
-  status          UsuarioStatus  @default(ativo)
-
-  createdAt       DateTime       @default(now()) @map("created_at")
+  id               Int       @id @default(autoincrement())
+  nome             String
+  email            String    @unique
+  senha            String
+  
+  ultimo_login     DateTime?
+  
+  last_2fa_at      DateTime?
+  twofa_code       String?
+  twofa_expires_at DateTime?
+  
+  wfa_code         String?
+  
+  // ⚠️ CAMPO CRÍTICO
+  isAdmin          Int       @default(0) @db.TinyInt
+  
+  status           String    @default("ativo")
+  
+  created_at       DateTime  @default(now())
 
   @@index([email])
   @@index([isAdmin])
   @@index([status])
-  @@index([email, wfaCode], name: "idx_usuarios_wfa")
-
   @@map("usuarios")
 }
 

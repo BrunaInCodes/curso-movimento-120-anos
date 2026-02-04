@@ -161,7 +161,7 @@ function performRegister(name, email, password) {
     btnRegister.textContent = 'CRIANDO CONTA...';
     btnRegister.style.opacity = '0.7';
 
-    fetch('https://movimento120anos.ibr.com.br/api/register', {
+    fetch('http://localhost:3000/api/register', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

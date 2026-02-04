@@ -116,7 +116,7 @@ if (form) {
         verifyBtn.textContent = 'VERIFICANDO...';
         
         try {
-            const response = await fetch('https://movimento120anos.ibr.com.br/api/verify-2fa', {
+            const response = await fetch('http://localhost:3000/api/verify-2fa', {
                 method: 'POST',
                 credentials: 'include',
                 headers: { 
@@ -162,9 +162,10 @@ if (form) {
                 }
                 
                 // Salvar isAdmin
-                if (data.isAdmin !== undefined) {
-                    localStorage.setItem('isAdmin', data.isAdmin);
-                }
+                // Salvar isAdmin
+if (data.isAdmin !== undefined) {
+    localStorage.setItem('isAdmin', data.isAdmin === 1 ? 'true' : 'false');
+}
                 
                 console.log('💾 Sessão salva:');
                 console.log('   - isLogged: true');
@@ -211,7 +212,7 @@ if (resendLink) {
         resendLink.style.pointerEvents = 'none';
         
         try {
-            const response = await fetch('https://movimento120anos.ibr.com.br/api/resend-2fa', {
+            const response = await fetch('http://localhost:3000/api/resend-2fa', {
                 method: 'POST',
                 credentials: 'include',
                 headers: { 
